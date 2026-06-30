@@ -1,0 +1,24 @@
+{
+  "name": "EssenceRNG",
+  "tree": {
+    "$className": "DataModel",
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Services": { "$path": "src/ServerScriptService/Services" }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Shared": { "$path": "src/ReplicatedStorage/Shared" },
+      "Remotes": { "$path": "src/ReplicatedStorage/Remotes" },
+      "Packages": { "$path": "Packages" }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": { "$path": "src/StarterPlayer/StarterPlayerScripts" }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "Hub": { "$path": "src/Workspace/Hub" }
+    }
+  }
+}

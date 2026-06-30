@@ -1,0 +1,9 @@
+[package]
+name = "alfrey/essence-rng"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+
+[dependencies]
+[server-dependencies]
+ProfileService = "grilme99/profileservice@1.0.0"
