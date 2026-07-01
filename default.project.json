@@ -4,13 +4,24 @@
     "$className": "DataModel",
     "ServerScriptService": {
       "$className": "ServerScriptService",
-      "Services": { "$path": "src/ServerScriptService/Services" }
+      "Services": { "$path": "src/ServerScriptService/Services" },
+      "ServerPackages": { "$path": "ServerPackages" },
+      "Bootstrap": { "$path": "src/ServerScriptService/Bootstrap.server.lua" }
     },
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "Shared": { "$path": "src/ReplicatedStorage/Shared" },
-      "Remotes": { "$path": "src/ReplicatedStorage/Remotes" },
-      "Packages": { "$path": "Packages" }
+      "Remotes": {
+        "$className": "Folder",
+        "ChannelRequest": { "$className": "RemoteEvent" },
+        "ChannelResult": { "$className": "RemoteEvent" },
+        "PlayerDataSync": { "$className": "RemoteEvent" },
+        "RequestSync": { "$className": "RemoteEvent" },
+        "EquipEssence": { "$className": "RemoteEvent" },
+        "DismantleEssence": { "$className": "RemoteEvent" },
+        "ToggleFavorite": { "$className": "RemoteEvent" },
+        "RaiseLuckLevel": { "$className": "RemoteEvent" }
+      }
     },
     "StarterPlayer": {
       "$className": "StarterPlayer",
