@@ -91,7 +91,11 @@ local function rejectRoll(player: Player, reason: string, cooldownRemaining: num
 	})
 end
 
-local function handleChannelRequest(player: Player)
+-- Rolls once for `player`, exactly as if they'd fired ChannelRequest themselves - same
+-- cooldown/pity/luck rules apply. Public so MonetizationService's Auto-Roll scheduler can
+-- call it directly without going through a remote (PRD §2: AFK play uses this same path,
+-- it isn't a separate ruleset).
+function RollService.PerformRoll(player: Player)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil or not profile:IsActive() then
 		rejectRoll(player, "not_loaded")
@@ -114,6 +118,14 @@ local function handleChannelRequest(player: Player)
 	local effectiveLuck = breakdown.total
 	if rollIndex % Config.Pity.luckDoubleCadence == 0 then
 		effectiveLuck = effectiveLuck * Config.Pity.luckDoubleMultiplier
+	end
+	-- 2x Luck gamepass (PRD §5's one sanctioned multiplier exception, §9). Read straight
+	-- off the cached, MonetizationService-validated flag - RollService never calls
+	-- MarketplaceService itself, and never requires MonetizationService (that would create
+	-- a require cycle, since MonetizationService's Auto-Roll scheduler calls back into
+	-- RollService.PerformRoll).
+	if data.gamepasses.DoubleLuck then
+		effectiveLuck = effectiveLuck * Config.Monetization.doubleLuckMultiplier
 	end
 
 	-- Soft pity (§4): once we've gone too long without a Rare+, floor this roll (and every
@@ -152,7 +164,7 @@ local function handleChannelRequest(player: Player)
 	PlayerSync.Push(player, profile)
 end
 
-RemoteGuard.Protect(ChannelRequest, { maxTokens = 5, refillPerSecond = 1 }, handleChannelRequest)
+RemoteGuard.Protect(ChannelRequest, { maxTokens = 5, refillPerSecond = 1 }, RollService.PerformRoll)
 
 Players.PlayerRemoving:Connect(function(player: Player)
 	lastRollAt[player] = nil

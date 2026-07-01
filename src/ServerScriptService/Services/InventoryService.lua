@@ -8,7 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local EssenceDefs = require(ReplicatedStorage.Shared.EssenceDefs)
+local EssenceRegistry = require(ReplicatedStorage.Shared.EssenceRegistry)
 local PlayerDataService = require(ServerScriptService.Services.PlayerDataService)
 local RemoteGuard = require(ServerScriptService.Services.RemoteGuard)
 local PlayerSync = require(ServerScriptService.Services.PlayerSync)
@@ -23,13 +23,17 @@ local InventoryService = {}
 
 -- Rolling a type you already own increments `count` instead of creating a new row
 -- (PRD §3.1). Equipping is a separate, deliberate action (see InventoryService.Equip) -
--- granting an essence no longer auto-equips it.
+-- granting an essence no longer auto-equips it. `essenceId` can be a static EssenceDefs id
+-- (RollService) or a fusion result already registered in `profile.Data.fusedDefs`
+-- (FusionService, which writes it there before calling this) - EssenceRegistry resolves
+-- either.
 -- Returns (isNew, newCount).
 function InventoryService.GrantEssence(player: Player, essenceId: string): (boolean, number)
 	local profile = PlayerDataService.GetProfile(player)
 	assert(profile ~= nil, `InventoryService: no active profile for {player.Name}`)
 
-	EssenceDefs.Get(essenceId) -- validates the id; errors loudly on a bad grant
+	local def = EssenceRegistry.Resolve(essenceId, profile.Data.fusedDefs)
+	assert(def ~= nil, `InventoryService: unknown essence id "{essenceId}" for {player.Name}`)
 
 	local index = profile.Data.index
 	local entry = index[essenceId]
@@ -75,7 +79,10 @@ function InventoryService.Dismantle(player: Player, essenceId: string): (boolean
 		return false, 0
 	end
 
-	local def = EssenceDefs.Get(essenceId)
+	local def = EssenceRegistry.Resolve(essenceId, profile.Data.fusedDefs)
+	if def == nil then
+		return false, 0
+	end
 	entry.count -= 1
 	profile.Data.shards += def.shardValue
 	return true, def.shardValue
@@ -129,7 +136,7 @@ local function pushSync(player: Player)
 end
 
 local function validateEssenceIdArg(_player: Player, essenceId: any): boolean
-	return RemoteGuard.IsSafeString(essenceId, 64)
+	return RemoteGuard.IsSafeString(essenceId, 128)
 end
 
 RemoteGuard.Protect(EquipEssence, { maxTokens = 10, refillPerSecond = 2, validate = validateEssenceIdArg }, function(player: Player, essenceId: string)

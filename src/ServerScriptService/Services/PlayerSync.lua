@@ -1,14 +1,16 @@
 --!strict
 -- Single place that computes the replicated player-state snapshot and pushes it to the
 -- client (PRD §5, §10.3: client only displays). Every service that changes shards,
--- luckLevel, equipped, the index, or rolls calls PlayerSync.Push instead of firing
--- Remotes.PlayerDataSync itself, so the wire format only exists in one place.
+-- luckLevel, equipped, the index, fusedDefs, gamepasses, or rolls calls PlayerSync.Push
+-- instead of firing Remotes.PlayerDataSync itself, so the wire format only exists in one
+-- place.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local EssenceDefs = require(ReplicatedStorage.Shared.EssenceDefs)
+local EssenceRegistry = require(ReplicatedStorage.Shared.EssenceRegistry)
+local AscensionRules = require(ReplicatedStorage.Shared.AscensionRules)
 local PlayerDataService = require(ServerScriptService.Services.PlayerDataService)
 local RemoteGuard = require(ServerScriptService.Services.RemoteGuard)
 
@@ -39,7 +41,7 @@ end
 function PlayerSync.ComputeLuckBreakdown(data: PlayerDataService.PlayerData): LuckBreakdown
 	local essenceLuck = 0
 	if data.equipped ~= nil then
-		local def = EssenceDefs.ById[data.equipped]
+		local def = EssenceRegistry.Resolve(data.equipped, data.fusedDefs)
 		if def ~= nil then
 			essenceLuck = def.trait.luck
 		end
@@ -64,6 +66,9 @@ function PlayerSync.Push(player: Player, profile: PlayerDataService.PlayerProfil
 		totalRolls = data.totalRolls,
 		luck = PlayerSync.ComputeLuckBreakdown(data),
 		index = data.index,
+		fusedDefs = data.fusedDefs,
+		gamepasses = data.gamepasses,
+		nextAscension = AscensionRules.ComputeProgress(data.ascensionRank, data.index, data.fusedDefs),
 	})
 end
 

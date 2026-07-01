@@ -5,7 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local EssenceDefs = require(ReplicatedStorage.Shared.EssenceDefs)
+local EssenceRegistry = require(ReplicatedStorage.Shared.EssenceRegistry)
 local PlayerState = require(script.Parent.PlayerState)
 
 local AURA_ATTACHMENT_NAME = "EssenceAuraAttachment"
@@ -37,7 +37,7 @@ local function buildAura(character: Model, essenceId: string?)
 		return
 	end
 
-	local def = EssenceDefs.ById[essenceId]
+	local def = EssenceRegistry.Resolve(essenceId, PlayerState.Current.fusedDefs)
 	if def == nil then
 		return
 	end

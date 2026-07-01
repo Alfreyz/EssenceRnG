@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local RarityLadder = require(ReplicatedStorage.Shared.RarityLadder)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -70,23 +71,28 @@ luckLevelButton.AnchorPoint = Vector2.new(1, 0)
 luckLevelButton.Position = UDim2.fromScale(1, 0)
 luckLevelButton.Size = UDim2.new(0, 60, 1, 0)
 
--- Top-right: shard counter + ascension rank pill.
+-- Top-right: shard counter + ascension rank pill + 2x Luck gamepass status/purchase.
 local shardPanel = UIKit.MakePanel(screenGui)
-shardPanel.Size = UDim2.fromScale(0.16, 0.09)
-shardPanel.Position = UDim2.fromScale(0.82, 0.03)
+shardPanel.Size = UDim2.fromScale(0.17, 0.15)
+shardPanel.Position = UDim2.fromScale(0.81, 0.03)
 
 local shardList = Instance.new("UIListLayout")
 shardList.SortOrder = Enum.SortOrder.LayoutOrder
-shardList.Padding = UDim.new(0, 2)
+shardList.Padding = UDim.new(0, 4)
 shardList.Parent = shardPanel
 
 local shardPadding = Instance.new("UIPadding")
 shardPadding.PaddingLeft = UDim.new(0, 10)
+shardPadding.PaddingRight = UDim.new(0, 10)
 shardPadding.PaddingTop = UDim.new(0, 6)
 shardPadding.Parent = shardPanel
 
 local shardLabel = UIKit.MakeLabel(shardPanel, 1, Colors.shardBlue, 18)
 local rankLabel = UIKit.MakeLabel(shardPanel, 2, Colors.textDim, 13)
+
+local doubleLuckButton = UIKit.MakeButton(shardPanel, "2x LUCK", 12)
+doubleLuckButton.LayoutOrder = 3
+doubleLuckButton.Size = UDim2.new(1, -10, 0, 22)
 
 -- Bottom-center: channel button + cooldown bar + pity readout.
 local channelButton = Instance.new("TextButton")
@@ -156,10 +162,46 @@ hotkeyLabel.TextColor3 = Colors.textFaint
 hotkeyLabel.Text = "[Space]"
 hotkeyLabel.Parent = channelButton
 
+-- Beside the channel button: Auto-Roll toggle, gated by the Auto-Roll gamepass (PRD §6.1,
+-- §9). Doubles as the purchase entry point when not owned.
+local autoRollButton = Instance.new("TextButton")
+autoRollButton.Name = "AutoRollButton"
+autoRollButton.AnchorPoint = Vector2.new(0, 0.5)
+autoRollButton.Position = UDim2.new(0.5, 90, 0.86, 0)
+autoRollButton.Size = UDim2.fromOffset(150, 36)
+autoRollButton.BackgroundColor3 = Colors.panel
+autoRollButton.Font = Enum.Font.GothamBold
+autoRollButton.TextSize = 13
+autoRollButton.TextColor3 = Color3.new(1, 1, 1)
+autoRollButton.Text = "AUTO-ROLL [R]"
+autoRollButton.Parent = screenGui
+
+local autoRollCorner = Instance.new("UICorner")
+autoRollCorner.CornerRadius = UDim.new(0, 8)
+autoRollCorner.Parent = autoRollButton
+
+-- Top-center: server-wide rare discovery banner (PRD §6.5, §7.6).
+local announcementLabel = Instance.new("TextLabel")
+announcementLabel.AnchorPoint = Vector2.new(0.5, 0)
+announcementLabel.Position = UDim2.fromScale(0.5, 0.02)
+announcementLabel.Size = UDim2.fromScale(0.5, 0.05)
+announcementLabel.BackgroundColor3 = Colors.panel
+announcementLabel.BackgroundTransparency = 1
+announcementLabel.Font = Enum.Font.GothamBlack
+announcementLabel.TextSize = 16
+announcementLabel.TextColor3 = Colors.cyan
+announcementLabel.TextTransparency = 1
+announcementLabel.Text = ""
+announcementLabel.Parent = screenGui
+
+local announcementCorner = Instance.new("UICorner")
+announcementCorner.CornerRadius = UDim.new(0, 8)
+announcementCorner.Parent = announcementLabel
+
 -- Right: recent channels feed.
 local feedPanel = UIKit.MakePanel(screenGui)
-feedPanel.Size = UDim2.fromScale(0.16, 0.4)
-feedPanel.Position = UDim2.fromScale(0.82, 0.14)
+feedPanel.Size = UDim2.fromScale(0.16, 0.36)
+feedPanel.Position = UDim2.fromScale(0.82, 0.2)
 
 local feedTitle = UIKit.MakeLabel(feedPanel, 0, Colors.textDim, 13)
 feedTitle.Text = "RECENT CHANNELS"
@@ -211,6 +253,9 @@ local function formatBreakdown(luck: PlayerState.LuckBreakdown): string
 	return `Essence +{luck.essenceLuck}  Level +{luck.luckLevel}  Ascension +{luck.ascensionBonus}`
 end
 
+-- Session-only until the player flips it on; the gamepass just gates whether they can.
+local autoRollWanted = false
+
 local function refreshFromState(state: PlayerState.State)
 	totalLuckLabel.Text = `Total Luck: {state.luck.total}`
 	luckBreakdownLabel.Text = formatBreakdown(state.luck)
@@ -231,6 +276,24 @@ local function refreshFromState(state: PlayerState.State)
 		luckLevelButton.Active = state.shards >= cost
 		luckLevelButton.BackgroundTransparency = if state.shards >= cost then 0 else 0.5
 	end
+
+	local ownsDoubleLuck = state.gamepasses.DoubleLuck == true
+	doubleLuckButton.Text = if ownsDoubleLuck then "2x LUCK: ON" else "GET 2x LUCK"
+	doubleLuckButton.Active = not ownsDoubleLuck
+	doubleLuckButton.BackgroundTransparency = if ownsDoubleLuck then 0.5 else 0
+
+	local ownsAutoRoll = state.gamepasses.AutoRoll == true
+	if not ownsAutoRoll then
+		autoRollWanted = false
+		autoRollButton.Text = "GET AUTO-ROLL"
+		autoRollButton.BackgroundColor3 = Colors.panel
+	elseif autoRollWanted then
+		autoRollButton.Text = "AUTO-ROLL: ON [R]"
+		autoRollButton.BackgroundColor3 = Colors.violet
+	else
+		autoRollButton.Text = "AUTO-ROLL: OFF [R]"
+		autoRollButton.BackgroundColor3 = Colors.panel
+	end
 end
 
 PlayerState.Changed.Event:Connect(refreshFromState)
@@ -238,6 +301,46 @@ refreshFromState(PlayerState.Current)
 
 luckLevelButton.MouseButton1Click:Connect(function()
 	PlayerState.RaiseLuckLevel()
+end)
+
+doubleLuckButton.MouseButton1Click:Connect(function()
+	if PlayerState.Current.gamepasses.DoubleLuck == true then
+		return
+	end
+	local id = Config.Monetization.gamePassIds.DoubleLuck
+	if id > 0 then
+		MarketplaceService:PromptGamePassPurchase(player, id)
+	end
+end)
+
+local function toggleAutoRoll()
+	local owns = PlayerState.Current.gamepasses.AutoRoll == true
+	if not owns then
+		local id = Config.Monetization.gamePassIds.AutoRoll
+		if id > 0 then
+			MarketplaceService:PromptGamePassPurchase(player, id)
+		end
+		return
+	end
+	autoRollWanted = not autoRollWanted
+	PlayerState.SetAutoRoll(autoRollWanted)
+	refreshFromState(PlayerState.Current)
+end
+
+autoRollButton.MouseButton1Click:Connect(toggleAutoRoll)
+
+PlayerState.Announced.Event:Connect(function(payload: PlayerState.AnnouncementPayload)
+	announcementLabel.Text = `⚡ {payload.playerName} discovered {payload.displayName} ({payload.rarity})!`
+	TweenService:Create(announcementLabel, TweenInfo.new(0.3), {
+		BackgroundTransparency = 0.15,
+		TextTransparency = 0,
+	}):Play()
+	task.delay(4, function()
+		TweenService:Create(announcementLabel, TweenInfo.new(0.5), {
+			BackgroundTransparency = 1,
+			TextTransparency = 1,
+		}):Play()
+	end)
 end)
 
 local cooldownTween: Tween? = nil
@@ -285,5 +388,7 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: 
 	end
 	if input.KeyCode == Enum.KeyCode.Space then
 		requestChannel()
+	elseif input.KeyCode == Enum.KeyCode.R then
+		toggleAutoRoll()
 	end
 end)

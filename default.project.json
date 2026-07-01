@@ -20,7 +20,12 @@
         "EquipEssence": { "$className": "RemoteEvent" },
         "DismantleEssence": { "$className": "RemoteEvent" },
         "ToggleFavorite": { "$className": "RemoteEvent" },
-        "RaiseLuckLevel": { "$className": "RemoteEvent" }
+        "RaiseLuckLevel": { "$className": "RemoteEvent" },
+        "FuseRequest": { "$className": "RemoteEvent" },
+        "FusionResult": { "$className": "RemoteEvent" },
+        "ServerAnnouncement": { "$className": "RemoteEvent" },
+        "AscendRequest": { "$className": "RemoteEvent" },
+        "SetAutoRoll": { "$className": "RemoteEvent" }
       }
     },
     "StarterPlayer": {

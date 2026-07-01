@@ -57,9 +57,14 @@ Config.LuckLevel = {
 		return math.ceil(LUCK_LEVEL_BASE_COST * LUCK_LEVEL_COST_GROWTH ^ level)
 	end,
 
-	-- Luck Level cap for a given ascensionRank (0 = not yet ascended). PRD §5: R1->Lv10,
-	-- R2->Lv20, R3->Lv30... read as "first ascension (rank 0 stored) unlocks cap 10".
-	-- Stage 2 has no Ascension yet, so every player is rank 0 -> capped at 10 for now.
+	-- Luck Level cap for a given ascensionRank. RANK NUMBERING (settled): `ascensionRank`
+	-- is 0-indexed and never resets - 0 means "never ascended" and is a real, displayed
+	-- state ("Rank 0"), not a placeholder for PRD §5's "R1". Completing the Nth milestone in
+	-- Config.Ascension.ranks sets ascensionRank = N. This gives caps of 10/20/30/... for
+	-- ascensionRank 0/1/2/..., matching the cap PROGRESSION PRD §5 describes - it's keyed to
+	-- "ascensions completed" rather than literally reusing the R1/R2/R3 labels from the
+	-- PRD's illustrative example. Chosen over shifting to 1-indexed because Stage 2 already
+	-- shipped and was verified with a cap of 10 at the pre-ascension baseline.
 	capForAscensionRank = function(ascensionRank: number): number
 		return (ascensionRank + 1) * 10
 	end,
@@ -84,6 +89,20 @@ Config.Ascension = {
 		{ rank = 2, milestoneType = "indexPercent", milestoneValue = 0.4, luckBonus = 100 },
 		{ rank = 3, milestoneType = "indexPercent", milestoneValue = 0.6, luckBonus = 200 },
 	},
+}
+
+-- === Monetization (PRD §9 — server-validated via MarketplaceService) ===
+-- Gamepass IDs are 0 until the owner creates them in Studio's Monetization tab and pastes
+-- the real ids in here. MonetizationService treats id <= 0 as "not configured" and always
+-- resolves ownership to false for it, rather than calling MarketplaceService with a bogus id.
+Config.Monetization = {
+	gamePassIds = {
+		AutoRoll = 0,
+		DoubleLuck = 0,
+	},
+	-- The one sanctioned exception to "additive only" (PRD §5): a flat multiplier applied
+	-- to effective luck at roll time for 2x Luck owners, on top of the additive total.
+	doubleLuckMultiplier = 2,
 }
 
 return Config

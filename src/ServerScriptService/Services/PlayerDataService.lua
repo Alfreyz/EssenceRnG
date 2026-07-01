@@ -5,8 +5,10 @@
 
 local Players = game:GetService("Players")
 local ServerScriptService = game:GetService("ServerScriptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ProfileService = require(ServerScriptService.ServerPackages.ProfileService)
+local EssenceDefs = require(ReplicatedStorage.Shared.EssenceDefs)
 
 export type IndexEntry = {
 	count: number,
@@ -25,14 +27,20 @@ export type PlayerData = {
 	totalRolls: number,
 	achievements: { [string]: boolean }, -- set of achievementId -> true
 	gamepasses: { [string]: boolean }, -- cached, re-validated on join
+	-- Full def data for this player's own unnamed hybrid fusion results (PRD §7.5) -
+	-- generated once at fusion time and stored here since the combo is otherwise
+	-- unrecoverable from just an id. Named RecipeBook results don't need an entry here;
+	-- they resolve from the shared RecipeBook module instead (see EssenceRegistry).
+	fusedDefs: { [string]: EssenceDefs.EssenceDef },
 }
 
 export type PlayerProfile = ProfileService.Profile<PlayerData, nil, nil>
 
 local PlayerDataService = {}
 
--- PRD §10.4 verbatim. Bump `version` + add migration logic in :Reconcile() callers if the
--- shape ever changes in a way Reconcile alone can't handle (e.g. renamed/retyped fields).
+-- PRD §10.4 (+ fusedDefs added in Stage 3, §7.5). Bump `version` + add migration logic in
+-- :Reconcile() callers if the shape ever changes in a way Reconcile alone can't handle
+-- (e.g. renamed/retyped fields).
 local ProfileTemplate: PlayerData = {
 	version = 1,
 	index = {},
@@ -44,6 +52,7 @@ local ProfileTemplate: PlayerData = {
 	totalRolls = 0,
 	achievements = {},
 	gamepasses = {},
+	fusedDefs = {},
 }
 
 -- Suffixed so a future breaking schema change can be shipped as a clean cutover

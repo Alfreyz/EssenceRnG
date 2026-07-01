@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local RarityLadder = require(ReplicatedStorage.Shared.RarityLadder)
 local EssenceDefs = require(ReplicatedStorage.Shared.EssenceDefs)
+local EssenceRegistry = require(ReplicatedStorage.Shared.EssenceRegistry)
 local PlayerState = require(script.Parent.Parent.Controllers.PlayerState)
 local UIKit = require(script.Parent.UIKit)
 
@@ -46,6 +47,8 @@ local refreshCell: (string) -> ()
 local refreshAllCells: () -> ()
 local refreshDetail: () -> ()
 local onCellClicked: (string) -> ()
+local applySort: () -> ()
+local ensureCell: (string) -> Cell?
 
 ----- Build GUI -----
 
@@ -400,19 +403,40 @@ refreshCell = function(essenceId: string)
 	cell.equippedLabel.Visible = discovered and PlayerState.Current.equippedEssenceId == essenceId
 end
 
+-- Creates a cell on demand for an id not covered by the initial EssenceDefs.All pass
+-- (i.e. a fusion result - PRD §7.5: "endless combos auto-fill the Index"). Returns nil if
+-- the id can't be resolved yet (e.g. fusedDefs hasn't synced this id down yet).
+ensureCell = function(essenceId: string): Cell?
+	local existing = cells[essenceId]
+	if existing ~= nil then
+		return existing
+	end
+	local def = EssenceRegistry.Resolve(essenceId, PlayerState.Current.fusedDefs)
+	if def == nil then
+		return nil
+	end
+	local cell = buildCell(def)
+	cells[essenceId] = cell
+	applySort()
+	return cell
+end
+
 refreshAllCells = function()
+	for essenceId in PlayerState.Current.index do
+		ensureCell(essenceId)
+	end
 	for essenceId in cells do
 		refreshCell(essenceId)
 	end
 end
 
-local function applySort()
+applySort = function()
 	local ids = {}
-	for _, def in EssenceDefs.All do
-		table.insert(ids, def.id)
+	for essenceId in cells do
+		table.insert(ids, essenceId)
 	end
 	table.sort(ids, function(a, b)
-		local defA, defB = EssenceDefs.ById[a], EssenceDefs.ById[b]
+		local defA, defB = cells[a].def, cells[b].def
 		if sortMode == "Name" then
 			return defA.displayName < defB.displayName
 		end
@@ -497,16 +521,16 @@ refreshDetail = function()
 		return
 	end
 
-	local def = EssenceDefs.Get(essenceId)
 	local entry = PlayerState.Current.index[essenceId]
 	local discovered = entry ~= nil
+	local def = EssenceRegistry.Resolve(essenceId, PlayerState.Current.fusedDefs)
 
 	detailEmptyLabel.Visible = false
 	detailNameLabel.Visible = true
 	detailRarityLabel.Visible = true
 	detailStatsLabel.Visible = true
 
-	if not discovered then
+	if not discovered or def == nil then
 		detailNameLabel.Text = "???"
 		detailRarityLabel.Text = "Not yet discovered"
 		detailRarityLabel.TextColor3 = Colors.textFaint
@@ -570,11 +594,16 @@ end)
 
 ----- Header + open/close -----
 
+-- Counts against the static catalog only - fusion results are open-ended (PRD §7.5), so
+-- folding them into this ratio would make "X/Y" a moving, meaningless target. This matches
+-- AscensionRules' indexPercent milestone denominator for the same reason.
 local function refreshHeader()
 	local total = #EssenceDefs.All
 	local discovered = 0
-	for _ in PlayerState.Current.index do
-		discovered += 1
+	for essenceId in PlayerState.Current.index do
+		if EssenceDefs.ById[essenceId] ~= nil then
+			discovered += 1
+		end
 	end
 	discoveredLabel.Text = `Discovered {discovered}/{total}`
 end
@@ -584,11 +613,18 @@ local function setOpen(open: boolean)
 	backdrop.Visible = open
 	panel.Visible = open
 	if open then
+		PlayerState.OpenScreen("Index")
 		refreshHeader()
 		refreshAllCells()
 		refreshDetail()
 	end
 end
+
+PlayerState.ScreenOpened.Event:Connect(function(screenName: string)
+	if screenName ~= "Index" and isOpen then
+		setOpen(false)
+	end
+end)
 
 toggleButton.MouseButton1Click:Connect(function()
 	setOpen(not isOpen)
